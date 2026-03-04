@@ -1,0 +1,12 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=🐍 Python Venv Launcher
+Comment=Быстрый запуск виртуальных Python окружений
+Exec=python3 /home/mi/scripts/system/venv-launcher.py
+Icon=python3
+Terminal=false
+Categories=Development;Utility;
+Keywords=python;venv;virtualenv;development;
+StartupNotify=true
+Path=/home/mi
