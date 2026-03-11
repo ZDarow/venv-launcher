@@ -14,11 +14,24 @@
 
 ### Возможности:
 
-- ✅ **Автоматическое обнаружение** venv в проектах
+- ✅ **Автоматическое обнаружение** всех типов окружений (venv, virtualenv, conda, pipenv, poetry, hatch)
 - ✅ **Быстрый запуск** терминала с активированным venv
 - ✅ **Создание новых проектов** с venv в один клик
-- ✅ **Поиск и сканирование** пользовательских директорий
+- ✅ **Поиск по всей домашней директории** (`~/`)
 - ✅ **Тёмная тема** для комфортной работы
+- ✅ **Определение типа окружения** с отображением в интерфейсе
+- ✅ **Исключение системных директорий** из поиска
+
+### Поддерживаемые типы окружений:
+
+| Тип | Описание |
+|-----|----------|
+| **venv** | Стандартные `python -m venv` окружения |
+| **virtualenv** | Классические окружения virtualenv |
+| **conda** | Miniconda/Anaconda окружения |
+| **pipenv** | Pipenv проекты (.venv в проекте) |
+| **poetry** | Poetry проекты (.venv с pyproject.toml) |
+| **hatch** | Hatch окружения (.hatch/env/*) |
 
 ---
 
@@ -95,18 +108,24 @@ python3 venv-launcher.py
 
 ## 🔧 Настройка
 
-### Стандартные директории для поиска
+### Директории для поиска
 
-Приложение автоматически сканирует:
+Приложение автоматически сканирует **всю домашнюю директорию** (`~/`):
 
-- `~/projects`
-- `~/dev`
-- `~/workspace`
-- `~/code`
+- Глубина поиска: **8 уровней**
+- Исключаются системные директории:
+  - `.git`, `.svn`, `.hg` — системы контроля версий
+  - `node_modules`, `__pycache__`, `.cache` — кэш и зависимости
+  - `.npm`, `.yarn`, `.pip` — менеджеры пакетов
+  - `venv`, `.venv`, `env`, `.env` — виртуальные окружения
+  - `dist`, `build`, `.eggs` — сборка Python
+  - `.tox`, `.nox` — тестирование
+  - `.idea`, `.vscode` — IDE
+  - `vendor`, `bundle` — Ruby/PHP зависимости
 
 ### Добавление пользовательских директорий
 
-1. Нажмите **"📁 Указать путь"** (в разработке)
+1. Нажмите **"📁 Указать путь"**
 2. Выберите директорию
 3. Список автоматически обновится
 
@@ -121,6 +140,8 @@ venv-launcher/
 ├── README.md             # Документация
 ├── LICENSE               # Лицензия
 ├── .gitignore            # Git ignore
+├── install.sh            # Скрипт установки
+├── uninstall.sh          # Скрипт удаления
 └── screenshots/          # Скриншоты
     ├── main.png
     └── new-project.png
@@ -132,110 +153,35 @@ venv-launcher/
 
 - **Python 3.8+**
 - **tkinter** (обычно установлен по умолчанию)
-- **Linux** (GNOME, KDE, XFCE)
-- **Терминал** (gnome-terminal, konsole, xfce4-terminal)
+- **Linux** (gnome-terminal, konsole, xfce4-terminal, xterm, alacritty)
 
-### Проверка зависимостей
-
-```bash
-# Проверка Python
-python3 --version
-
-# Проверка tkinter
-python3 -c "import tkinter; print('OK')"
-
-# Проверка терминала
-which gnome-terminal  # или konsole, xfce4-terminal
-```
-
----
-
-## 🎯 Как это работает
-
-### Активация окружения
-
-При двойном клике на окружении:
-
-1. Определяется путь к `activate` скрипту
-2. Открывается терминал в рабочей директории
-3. Выполняется `source activate`
-4. Устанавливается PS1 с префиксом venv
-5. Запускается интерактивная оболочка
-
-### Создание проекта
-
-1. Создаётся директория проекта
-2. Выполняется `python3 -m venv venv`
-3. Открывается терминал с активированным venv
-
----
-
-## 🐛 Устранение проблем
-
-### Терминал не открывается
+### Установка зависимостей
 
 ```bash
-# Проверьте доступные терминалы
-which gnome-terminal
-which konsole
-which xfce4-terminal
-
-# Установите если нет
-sudo apt install gnome-terminal  # или konsole, xfce4-terminal
-```
-
-### Ошибка создания venv
-
-```bash
-# Установите python3-venv
-sudo apt install python3-venv
-
-# Проверьте версию Python
-python3 --version
-```
-
-### Ошибка tkinter
-
-```bash
-# Установите tkinter
+# Debian/Ubuntu
 sudo apt install python3-tk
+
+# Fedora
+sudo dnf install python3-tkinter
+
+# Arch
+sudo pacman -S tk
 ```
 
 ---
 
 ## 📝 Лицензия
 
-MIT License - см. файл [LICENSE](LICENSE)
+MIT License — см. файл [LICENSE](LICENSE)
 
 ---
 
 ## 🤝 Вклад
 
-Pull requests приветствуются! Для основных изменений, пожалуйста, откройте issue сначала.
+Pull Request приветствуются!
 
 ---
 
 ## 📧 Контакты
 
-- **GitHub Issues**: [Сообщить о проблеме](https://github.com/ZDarow/venv-launcher/issues)
-- **Email**: oleg-mordovkin@yandex.ru
-
----
-
-## 🙏 Благодарности
-
-- [Python](https://python.org) - Язык программирования
-- [Tkinter](https://docs.python.org/3/library/tkinter.html) - GUI библиотека
-- [Linux Mint](https://linuxmint.com) - Тестовая платформа
-
----
-
-## 📊 Статистика
-
-![GitHub stars](https://img.shields.io/github/stars/ZDarow/venv-launcher?style=social)
-![GitHub forks](https://img.shields.io/github/forks/ZDarow/venv-launcher?style=social)
-![GitHub issues](https://img.shields.io/github/issues/ZDarow/venv-launcher)
-
----
-
-**Сделано с ❤️ для Python разработчиков**
+Автор: ZDarow

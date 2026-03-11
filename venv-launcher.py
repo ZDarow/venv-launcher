@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # ═══════════════════════════════════════════════════════════
 # Python Venv Launcher - Быстрый запуск виртуальных окружений
-# Версия: 1.0
-# Дата: 4 марта 2026
+# Версия: 1.2 - Поиск по всей домашней директории
+# Дата: 11 марта 2026
 # ═══════════════════════════════════════════════════════════
 
 import tkinter as tk
@@ -16,7 +16,7 @@ class VenvLauncher:
     def __init__(self, root):
         self.root = root
         self.root.title("🐍 Python Venv Launcher")
-        self.root.geometry("650x600")
+        self.root.geometry("750x650")
         self.root.minsize(600, 550)
         self.root.resizable(True, True)
         
@@ -98,16 +98,18 @@ class VenvLauncher:
         list_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=10)
         
         # Создаем Treeview для списка
-        columns = ('name', 'path', 'python')
+        columns = ('name', 'path', 'python', 'type')
         self.tree = ttk.Treeview(list_frame, columns=columns, show='headings', height=10)
-        
+
         self.tree.heading('name', text='Название')
         self.tree.heading('path', text='Путь')
         self.tree.heading('python', text='Python')
-        
+        self.tree.heading('type', text='Тип')
+
         self.tree.column('name', width=150)
-        self.tree.column('path', width=300)
-        self.tree.column('python', width=100)
+        self.tree.column('path', width=280)
+        self.tree.column('python', width=80)
+        self.tree.column('type', width=100)
         
         # Скроллбар
         scrollbar = ttk.Scrollbar(list_frame, orient=tk.VERTICAL, command=self.tree.yview)
@@ -147,13 +149,10 @@ class VenvLauncher:
         
         # Стандартные директории для поиска
         search_dirs = [
-            os.path.expanduser("~/projects"),
-            os.path.expanduser("~/dev"),
-            os.path.expanduser("~/workspace"),
-            os.path.expanduser("~/code"),
+            os.path.expanduser("~"),  # Вся домашняя директория
         ]
-        
-        # Добавляем пользовательские пути
+
+        # Добавляем пользовательские пути (если есть)
         search_dirs.extend(self.custom_paths)
         
         # Поиск venv
@@ -168,42 +167,135 @@ class VenvLauncher:
         count = len(venvs)
         self.status_var.set(f"Найдено окружений: {count}")
         
-    def find_venvs(self, search_dir, max_depth=4):
-        """Поиск venv в директории"""
+    def find_venvs(self, search_dir, max_depth=8):
+        """Поиск всех типов виртуальных окружений Python"""
         venvs = []
         search_path = Path(search_dir)
-        
+        found_paths = set()  # Для предотвращения дубликатов
+
+        # Директории для исключения из поиска
+        exclude_dirs = {
+            '.git', '.svn', '.hg',  # Системы контроля версий
+            'node_modules', '__pycache__', '.cache',  # Кэш и зависимости
+            '.npm', '.yarn', '.pip',  # Менеджеры пакетов
+            'venv', '.venv', 'env', '.env',  # Виртуальные окружения (чтобы не заходить внутрь)
+            'dist', 'build', '.eggs',  # Сборка Python
+            '.tox', '.nox',  # Тестирование
+            '.idea', '.vscode',  # IDE
+            'vendor', 'bundle',  # Ruby/PHP зависимости
+        }
+
         try:
-            # Ищем activate скрипты
+            # 1. Ищем все activate скрипты (venv, virtualenv, conda, pipenv, poetry)
             for activate_path in search_path.rglob("bin/activate"):
-                # Проверяем глубину
+                # Пропускаем исключённые директории
+                if any(excl in str(activate_path) for excl in exclude_dirs):
+                    continue
+
                 depth = len(activate_path.relative_to(search_path).parts) - 2
                 if depth <= max_depth:
                     venv_path = activate_path.parent.parent
-                    venv_name = venv_path.name
-                    
-                    # Определяем версию Python
-                    python_version = self.get_python_version(venv_path)
-                    
-                    # Путь относительно home
-                    rel_path = str(venv_path).replace(os.path.expanduser("~"), "~")
-                    
-                    venvs.append((venv_name, rel_path, python_version))
-                    
-            # Также ищем .venv директории
+                    if str(venv_path) not in found_paths:
+                        # Пропускаем .hatch/env/* - они обрабатываются отдельно
+                        if ".hatch/env/" in str(venv_path):
+                            continue
+                        found_paths.add(str(venv_path))
+                        venv_type = self._detect_venv_type(venv_path)
+                        venv_info = self._create_venv_info(venv_path, search_path, venv_type)
+                        if venv_info:
+                            venvs.append(venv_info)
+
+            # 2. Ищем .venv директории (для проектов без activate в корне)
             for venv_dir in search_path.rglob(".venv"):
+                # Пропускаем исключённые директории
+                if any(excl in str(venv_dir) for excl in exclude_dirs):
+                    continue
                 activate_path = venv_dir / "bin" / "activate"
                 if activate_path.exists():
                     depth = len(list(venv_dir.relative_to(search_path).parents)) - 1
-                    if depth <= max_depth:
-                        venv_name = f".venv ({venv_dir.parent.name})"
+                    if depth <= max_depth and str(venv_dir) not in found_paths:
+                        found_paths.add(str(venv_dir))
+                        venv_type = self._detect_venv_type(venv_dir)
                         python_version = self.get_python_version(venv_dir)
                         rel_path = str(venv_dir).replace(os.path.expanduser("~"), "~")
-                        venvs.append((venv_name, rel_path, python_version))
+                        venv_name = f".venv ({venv_dir.parent.name})"
+                        venvs.append((venv_name, rel_path, python_version, venv_type))
+
+            # 3. Ищем conda окружения по conda-meta
+            for conda_meta in search_path.rglob("conda-meta"):
+                # Пропускаем исключённые директории
+                if any(excl in str(conda_meta) for excl in exclude_dirs):
+                    continue
+                venv_path = conda_meta.parent
+                activate_path = venv_path / "bin" / "activate"
+                if activate_path.exists() and str(venv_path) not in found_paths:
+                    depth = len(conda_meta.relative_to(search_path).parts) - 1
+                    if depth <= max_depth:
+                        found_paths.add(str(venv_path))
+                        venv_info = self._create_venv_info(venv_path, search_path, "conda")
+                        if venv_info:
+                            venvs.append(venv_info)
+
+            # 4. Ищем hatch окружения
+            for hatch_dir in search_path.rglob(".hatch"):
+                # Пропускаем исключённые директории
+                if any(excl in str(hatch_dir) for excl in exclude_dirs):
+                    continue
+                if hatch_dir.is_dir():
+                    hatch_env = hatch_dir / "env"
+                    if hatch_env.is_dir():
+                        for env_dir in hatch_env.iterdir():
+                            if env_dir.is_dir():
+                                activate_path = env_dir / "bin" / "activate"
+                                if activate_path.exists() and str(env_dir) not in found_paths:
+                                    found_paths.add(str(env_dir))
+                                    venv_info = self._create_venv_info(env_dir, search_path, "hatch")
+                                    if venv_info:
+                                        venvs.append(venv_info)
+
         except Exception as e:
             print(f"Ошибка сканирования {search_dir}: {e}")
-        
+
         return venvs
+
+    def _is_poetry_project(self, pyproject_path):
+        """Проверка, является ли проект Poetry проектом"""
+        try:
+            with open(pyproject_path, 'r') as f:
+                content = f.read()
+                return '[tool.poetry]' in content
+        except:
+            return False
+
+    def _create_venv_info(self, venv_path, search_path, venv_type="venv"):
+        """Создание информации об окружении"""
+        try:
+            venv_name = venv_path.name
+            python_version = self.get_python_version(venv_path)
+            rel_path = str(venv_path).replace(os.path.expanduser("~"), "~")
+            return (venv_name, rel_path, python_version, venv_type)
+        except:
+            return None
+    
+    def _detect_venv_type(self, venv_path):
+        """Определение типа виртуального окружения"""
+        # Проверка на conda
+        if (venv_path / "conda-meta").exists():
+            return "conda"
+        # Проверка на pipenv
+        if (venv_path.parent / "Pipfile").exists():
+            return "pipenv"
+        # Проверка на poetry
+        pyproject = venv_path.parent / "pyproject.toml"
+        if pyproject.exists() and self._is_poetry_project(pyproject):
+            return "poetry"
+        # Проверка на uv
+        if (venv_path.parent / "uv.lock").exists():
+            return "uv"
+        # Проверка на hatch
+        if ".hatch" in str(venv_path):
+            return "hatch"
+        return "venv"
     
     def get_python_version(self, venv_path):
         """Определение версии Python в venv"""
@@ -242,7 +334,7 @@ class VenvLauncher:
         """Открытие терминала для выбранного окружения"""
         values = self.tree.item(item_id, 'values')
         if values:
-            venv_name, venv_path, python_version = values
+            venv_name, venv_path, python_version, venv_type = values
             # Разворачиваем ~ обратно в полный путь
             full_path = os.path.expanduser(venv_path)
             self.open_terminal(full_path)
@@ -503,6 +595,14 @@ echo ""
         help_text = """
 🐍 Python Venv Launcher - Справка
 
+✅ Поддерживаемые типы окружений:
+  • venv - стандартные python -m venv
+  • virtualenv - классические окружения
+  • conda - Miniconda/Anaconda окружения
+  • pipenv - Pipenv проекты
+  • poetry - Poetry проекты
+  • hatch - Hatch окружения
+
 ✅ Активировать окружение:
   • Дважды кликните на окружение в списке
   • Или выберите и нажмите Enter
@@ -535,15 +635,15 @@ echo ""
   • F5 - обновить список
   • Ctrl+Q - выход
 """
-        
+
         help_window = tk.Toplevel(self.root)
         help_window.title("❓ Помощь")
-        help_window.geometry("500x400")
+        help_window.geometry("550x450")
         help_window.configure(bg=self.colors['bg'])
-        
+
         help_label = ttk.Label(help_window, text=help_text, style='TLabel', justify=tk.LEFT)
         help_label.pack(padx=10, pady=10)
-        
+
         ttk.Button(help_window, text="Закрыть", command=help_window.destroy).pack(pady=10)
 
 
